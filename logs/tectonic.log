@@ -1,0 +1,29 @@
+note: "version 2" Tectonic command-line interface activated
+note: Running TeX ...
+Fontconfig error: Cannot load default config file: No such file: (null)
+warning: article.tex:56: Underfull \hbox (badness 1817) in paragraph at lines 54--56
+warning: article.tex:176: Underfull \vbox (badness 3428) has occurred while \output is active
+warning: article.tex:191: Underfull \vbox (badness 10000) has occurred while \output is active
+warning: article.tex:256: Underfull \vbox (badness 10000) has occurred while \output is active
+warning: article.tex:263: Underfull \hbox (badness 1688) in paragraph at lines 261--263
+note: Running BibTeX on article.aux ...
+note: Rerunning TeX because bibtex was run ...
+warning: article.tex:56: Underfull \hbox (badness 1817) in paragraph at lines 54--56
+warning: article.tex:176: Underfull \vbox (badness 10000) has occurred while \output is active
+warning: article.tex:200: Underfull \vbox (badness 10000) has occurred while \output is active
+warning: article.tex:256: Underfull \vbox (badness 10000) has occurred while \output is active
+warning: article.tex:263: Underfull \hbox (badness 1688) in paragraph at lines 261--263
+warning: article.bbl:77: Underfull \hbox (badness 4144) in paragraph at lines 75--77
+note: Rerunning TeX because "article.out" changed ...
+warning: article.tex:56: Underfull \hbox (badness 1817) in paragraph at lines 54--56
+warning: article.tex:176: Underfull \vbox (badness 10000) has occurred while \output is active
+warning: article.tex:200: Underfull \vbox (badness 10000) has occurred while \output is active
+warning: article.tex:256: Underfull \vbox (badness 10000) has occurred while \output is active
+warning: article.tex:263: Underfull \hbox (badness 1688) in paragraph at lines 261--263
+warning: article.bbl:77: Underfull \hbox (badness 4144) in paragraph at lines 75--77
+warning: warnings were issued by the TeX engine; use --print and/or --keep-logs for details.
+note: Running xdvipdfmx ...
+note: downloading cmsy6.pfb
+note: downloading cmsy5.pfb
+note: Writing `article.pdf` (1.2740802764892578 MiB)
+note: Skipped writing 3 intermediate files (use --keep-intermediates to keep them)

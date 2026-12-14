@@ -1,0 +1,13 @@
+.venv/
+data/
+cache/
+synthetiques/
+results/raw/
+results_test/
+__pycache__/
+*.pyc
+article/*.aux
+article/*.log
+article/*.out
+tools/
+presentation/node_modules/

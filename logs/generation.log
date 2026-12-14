@@ -1,0 +1,24 @@
+C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\.venv\Lib\site-packages\diffusers\utils\deprecation_utils.py:23: FutureWarning: `torch_dtype` is deprecated and will be removed in version 1.0.0. Please use `dtype` instead.
+  deprecate("torch_dtype", "1.0.0", _TORCH_DTYPE_DEPRECATION_MESSAGE)
+Loading pipeline components...:   0%|          | 0/6 [00:00<?, ?it/s]Loading pipeline components...:  33%|███▎      | 2/6 [00:00<00:00, 16.64it/s]
+Loading weights:   0%|          | 0/196 [00:00<?, ?it/s][A
+Loading weights:  33%|███▎      | 64/196 [00:00<00:00, 638.22it/s][ALoading weights: 100%|██████████| 196/196 [00:00<00:00, 1419.59it/s]
+Loading pipeline components...:  67%|██████▋   | 4/6 [00:00<00:00,  7.65it/s]Loading pipeline components...: 100%|██████████| 6/6 [00:00<00:00, 11.34it/s]
+[defaut seed=42] cable: 120 images en 448s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\defaut\seed42\cable
+[defaut seed=42] transistor: 120 images en 455s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\defaut\seed42\transistor
+[defaut seed=42] screw: 120 images en 379s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\defaut\seed42\screw
+[defaut seed=43] cable: 120 images en 377s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\defaut\seed43\cable
+[defaut seed=43] transistor: 120 images en 378s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\defaut\seed43\transistor
+[defaut seed=43] screw: 120 images en 376s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\defaut\seed43\screw
+[defaut seed=44] cable: 120 images en 377s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\defaut\seed44\cable
+[defaut seed=44] transistor: 120 images en 378s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\defaut\seed44\transistor
+[defaut seed=44] screw: 120 images en 375s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\defaut\seed44\screw
+[temoin seed=42] cable: 120 images en 381s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\temoin\seed42\cable
+[temoin seed=42] transistor: 120 images en 378s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\temoin\seed42\transistor
+[temoin seed=42] screw: 120 images en 375s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\temoin\seed42\screw
+[temoin seed=43] cable: 120 images en 375s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\temoin\seed43\cable
+[temoin seed=43] transistor: 120 images en 377s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\temoin\seed43\transistor
+[temoin seed=43] screw: 120 images en 374s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\temoin\seed43\screw
+[temoin seed=44] cable: 120 images en 376s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\temoin\seed44\cable
+[temoin seed=44] transistor: 120 images en 378s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\temoin\seed44\transistor
+[temoin seed=44] screw: 120 images en 374s -> C:\Users\amine\Desktop\AI_Avance\DIffusion-Diagnostic\IND3_refonte\synthetiques\temoin\seed44\screw

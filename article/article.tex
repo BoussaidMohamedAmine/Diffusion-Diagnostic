@@ -1,0 +1,299 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  SDIA2026 -- IND-3 -- Défauts synthétiques par diffusion pour l'inspection
+%  visuelle. Gabarit : Template_IEEE_Article.tex (ENSET Mohammedia).
+%  Compilation : tectonic article.tex   (tableaux : article/generated/*.tex,
+%  produits par src/analyze.py à partir de results/).
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=blue, urlcolor=blue}
+\newcommand{\RQ}[1]{\textbf{RQ#1}}
+\graphicspath{{../figures/}}
+\emergencystretch=1.5em
+
+\begin{document}
+
+\title{Les défauts synthétiques par diffusion améliorent-ils la détection de défauts rares ?
+Une évaluation contrôlée de l'utilité, de la fidélité et du risque de duplication\\
+{\footnotesize \textsuperscript{*}Projet de fin de module --- IA avancée ---
+ENSET Mohammedia, 2025--2026 --- Sujet IND-3}}
+
+\author{
+\IEEEauthorblockN{Prénom NOM}
+\IEEEauthorblockA{\textit{Département Mathématiques et Informatique}\\
+\textit{ENSET Mohammedia, Université Hassan II}\\
+Mohammedia, Maroc\\
+prenom.nom@etu.uh2c.ma}
+\and
+\IEEEauthorblockN{Prénom NOM}
+\IEEEauthorblockA{\textit{Département Mathématiques et Informatique}\\
+\textit{ENSET Mohammedia, Université Hassan II}\\
+Mohammedia, Maroc\\
+prenom.nom@etu.uh2c.ma}
+}
+
+\maketitle
+
+\begin{abstract}
+La génération de défauts par diffusion est souvent présentée comme un remède à la rareté des défauts en inspection visuelle. Nous posons une question falsifiable : ajouter des défauts générés par diffusion améliore-t-il la détection de types de défaut \emph{rares}, c'est-à-dire absents de l'entraînement, ou ne fait-il que dupliquer les cas déjà présents ? Sur trois catégories de MVTec AD (\emph{cable}, \emph{transistor}, \emph{screw}), un détecteur hybride (PatchCore + tête supervisée) est entraîné selon trois régimes à budget égal : réel seul ($K=3$ défauts par type connu), réel + augmentation classique, réel + 120 défauts générés par Stable Diffusion v1.5 Inpainting. Le protocole a été figé avant les résultats. Chaque configuration est répétée sur 3 graines, et les écarts sont jugés par bootstrap apparié. Les défauts synthétiques n'améliorent la détection des types rares dans aucune catégorie. Ils la dégradent significativement sur \emph{screw} ($-0{,}086$ d'AUROC image, $-0{,}085$ d'AUPRO) et sur \emph{cable} ($-0{,}024$ d'AUPRO), et le gain relatif par rapport à l'augmentation classique est négatif partout. Ils ne sont pas pour autant des duplicats : 0 à 3\,\% de quasi-duplicats, contre 15 à 40\,\% pour les copies augmentées. Un témoin d'inpainting avec le prompt \og surface intacte\fg{} donne des métriques génératives et des performances de détection indiscernables de R3 : sans adaptation au domaine, le générateur ré-imagine une surface normale, et l'étiqueter comme défaut injecte du bruit d'étiquette. Cette conclusion vaut pour un générateur non fine-tuné et ne s'étend pas aux méthodes adaptées au domaine.
+\end{abstract}
+
+\begin{IEEEkeywords}
+détection d'anomalies industrielles, défauts rares, augmentation générative, inpainting par diffusion, mémorisation, MVTec AD
+\end{IEEEkeywords}
+
+% =============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+L'inspection visuelle automatique doit reconnaître des défauts que l'on n'a presque jamais observés : les images de pièces conformes abondent, mais chaque type de défaut n'est représenté que par quelques exemples, et certains types n'apparaissent qu'en production. Les méthodes dominantes contournent ce problème en n'apprenant que la normalité~\cite{roth2022patchcore,liu2024survey}. Une alternative de plus en plus répandue consiste à \emph{fabriquer} des défauts, d'abord par collage ou bruit procédural~\cite{li2021cutpaste,zavrtanik2021draem}, puis par modèles de diffusion~\cite{hu2024anomalydiffusion,gui2024anogen,song2025defectfill,dai2025seas}. Les revues récentes soulignent que la génération et la détection d'anomalies sont désormais étroitement liées~\cite{liu2025diffsurvey,wang2025synthsurvey}.
+
+Deux questions restent pourtant rarement mesurées. D'une part, le gain annoncé concerne-t-il les défauts \emph{rares}, c'est-à-dire ceux qui ne figurent pas dans les données étiquetées, ou seulement les types déjà connus ? D'autre part, les images générées apportent-elles une diversité réelle, ou reproduisent-elles les cas existants ? Un bon score de distribution ne prouve pas l'absence de recopie~\cite{gu2025memorization,somepalli2023forgery}, et les métriques globales calculées sur l'image entière sont dominées par l'objet plutôt que par le défaut. Le verrou est donc le suivant : \textbf{l'augmentation générative est largement adoptée sans mesure de la diversité réellement apportée ni du risque de mémorisation.}
+
+Nous posons la question falsifiable suivante : \emph{ajouter des défauts générés par diffusion améliore-t-il la détection de défauts rares, ou ne fait-il que dupliquer les cas déjà présents dans les données ?} Elle se décline en deux sous-questions :
+\begin{itemize}
+\item \RQ{1} (utilité) : à budget égal, des défauts synthétiques améliorent-ils l'AUROC et l'AUPRO sur des types de défaut \emph{absents} de l'entraînement, par rapport au réel seul (R1) et à l'augmentation classique (R2) ?
+\item \RQ{2} (risque et fidélité) : les défauts synthétiques sont-ils plus proches des défauts réels connus que des défauts réels entre eux, c'est-à-dire sont-ils des quasi-duplicats ?
+\end{itemize}
+
+\textbf{Contributions.} (i) Un protocole figé avant les résultats, dans lequel les défauts synthétiques sont réellement utilisés \emph{comme défauts} par un détecteur hybride PatchCore + tête supervisée, avec une définition opérationnelle des défauts rares (types non vus). (ii) Une comparaison à budget égal (120 images ajoutées) de trois régimes sur trois catégories et trois graines de génération, complétée par six ablations, dont un témoin d'inpainting \og surface intacte\fg{} qui isole l'effet des artefacts. (iii) Une mesure de la quasi-duplication sur des découpes centrées sur le défaut, avec un seuil calibré sur la variabilité réel$\to$réel et un témoin positif. (iv) Une typologie des erreurs. Le code, les graines et une commande unique de relance sont fournis.
+
+% =============================================================================
+\section{Travaux connexes}
+\label{sec:related}
+
+\subsection{Détection d'anomalies et anomalies non vues}
+MVTec AD~\cite{bergmann2019mvtec,bergmann2021mvtec} est la référence de l'inspection industrielle. Les méthodes non supervisées modélisent la seule normalité : PatchCore~\cite{roth2022patchcore} mémorise des features de patch nominales et mesure la distance au plus proche voisin. Les approches supervisées ou semi-supervisées exploitent quelques défauts étiquetés, mais risquent de sur-apprendre les types vus ; DRA~\cite{ding2022dra} formalise ce cadre \og ouvert\fg{}, où il faut détecter à la fois les anomalies vues et non vues. Notre définition des défauts rares (types absents de l'entraînement) reprend ce cadre.
+
+\subsection{Synthèse d'anomalies}
+Les méthodes procédurales (CutPaste~\cite{li2021cutpaste}, DRAEM~\cite{zavrtanik2021draem}) et les synthèses dans l'espace des features (GLASS~\cite{chen2024glass}) produisent des anomalies peu réalistes mais diversifiées ; RealNet~\cite{zhang2024realnet} vise des anomalies plus réalistes. Les modèles de diffusion latente~\cite{rombach2022ldm} ont ensuite permis AnomalyDiffusion~\cite{hu2024anomalydiffusion}, AnoGen~\cite{gui2024anogen}, DualAnoDiff~\cite{jin2025dualanodiff}, DefectFill~\cite{song2025defectfill} et SeaS~\cite{dai2025seas}, qui apprennent l'apparence d'un défaut à partir de quelques exemples. AnomalyAny~\cite{sun2025anomalyany} cible explicitement les anomalies non vues, guidées par du texte. Ces travaux rapportent des gains en aval, mais mesurent surtout la fidélité (FID, KID) et l'utilité sur les types appris ; la nouveauté par rapport aux défauts déjà présents est rarement quantifiée~\cite{wang2025synthsurvey}.
+
+\subsection{Mémorisation, fidélité et diversité}
+Les modèles de diffusion peuvent restituer des exemples d'entraînement~\cite{carlini2023extracting,somepalli2023forgery}. Gu et al.~\cite{gu2025memorization} montrent qu'un FID favorable peut coexister avec de la mémorisation et proposent un critère relatif (rapport des distances au premier et au deuxième voisin). FID~\cite{heusel2017fid} et KID~\cite{binkowski2018kid} mesurent la proximité entre distributions, tandis que la densité et la couverture~\cite{naeem2020reliable} séparent fidélité et diversité. Les représentations auto-supervisées comme DINOv2~\cite{oquab2024dinov2} conviennent à la recherche de quasi-duplicats.
+
+\subsection{Positionnement}
+Nous n'introduisons pas un nouveau générateur. Nous évaluons une chaîne accessible (Stable Diffusion v1.5 Inpainting, sans fine-tuning, guidée par masques et texte) sur la question précise du catalogue IND-3 : le gain porte-t-il sur les défauts \emph{non vus}, et les synthétiques sont-ils des quasi-duplicats des défauts connus ? Contrairement à une injection des synthétiques comme images normales, qui ne peut qu'apprendre au détecteur que les défauts sont normaux, notre détecteur les exploite comme exemples positifs.
+
+% =============================================================================
+\section{Matériels et méthodes}
+\label{sec:method}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_protocole.png}
+\caption{Protocole. Les trois régimes partagent le même détecteur et la même évaluation ; seuls les exemples positifs ajoutés changent (budget de 120 images pour R2 et R3).}
+\label{fig:protocole}
+\end{figure*}
+
+\subsection{Données et définition des défauts rares}
+Nous utilisons MVTec AD~\cite{bergmann2019mvtec} (licence CC BY-NC-SA 4.0, non redistribué ; script de téléchargement avec vérification SHA-256 fourni), catégories \texttt{cable}, \texttt{transistor} et \texttt{screw}, redimensionnées en $256\times256$. La catégorie \texttt{bottle}, étudiée dans une version antérieure de ce travail, est exclue : PatchCore y atteint déjà une AUROC image de 1,000, ce qui ne laisse aucune marge de mesure. Un \textbf{défaut rare} est défini comme un type de défaut \emph{absent} des données étiquetées. La règle, fixée avant toute expérience, désigne comme rares la moitié des types ayant le moins d'images (égalités départagées par ordre alphabétique). Pour chaque type \emph{connu}, $K=3$ images réelles et leurs masques sont tirées (graine~0) et retirées de l'évaluation. Une fraction de 10\,\% de \texttt{train/good} est tenue à l'écart pour normaliser les scores, sans jamais utiliser le test (Tableau~\ref{tab:split}).
+
+\begin{table}[!t]
+\centering\scriptsize
+\caption{Découpage figé (\texttt{configs/splits.json}).}
+\label{tab:split}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}lllcc@{}}
+\toprule
+Cat. & Types connus (K = 3 chacun) & Types rares (jamais vus) & Éval. normaux & Éval. défauts (connus / rares) \\
+\midrule
+cable & bent\_wire, cable\_swap, cut\_inner\_ins., missing\_cable & combined, cut\_outer\_ins., missing\_wire, poke\_ins. & 58 & 39 / 41 \\
+transistor & damaged\_case, misplaced & bent\_lead, cut\_lead & 60 & 14 / 20 \\
+screw & manipulated\_front, scratch\_head, scratch\_neck & thread\_side, thread\_top & 41 & 64 / 46 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Régimes d'entraînement}
+Les trois régimes demandés par le catalogue diffèrent uniquement par les exemples positifs fournis au détecteur :
+\textbf{R1 (réel seul)} : \texttt{train/good} et les $K$ défauts réels par type connu ;
+\textbf{R2 (réel + augmentation classique)} : R1 et 120 copies augmentées des défauts réels (rotation $\pm10^\circ$, translation $\pm16$\,px, échelle $[0{,}9;1{,}1]$, luminosité et contraste $\pm20\,\%$, flou gaussien avec $p=0{,}3$), image et masque transformés conjointement. Aucun retournement n'est appliqué : un miroir horizontal d'un câble inverse l'ordre des conducteurs et fabrique précisément le défaut \texttt{cable\_swap} ;
+\textbf{R3 (réel + synthétique)} : R1 et 120 défauts générés par diffusion. R2 et R3 ont donc le même budget.
+
+\subsection{Génération des défauts synthétiques}
+Nous utilisons Stable Diffusion v1.5 Inpainting~\cite{rombach2022ldm}, sans fine-tuning (30 pas, guidance 7,5, résolution 512, fp16). Pour chaque image : (1) une image de base est tirée de \texttt{train/good} (hors validation) ; (2) un masque procédural (fissure, tache, éclat, coupure) est placé dans une région d'intérêt propre à la catégorie (conducteurs, boîtier et pattes, corps de la vis) ; (3) le modèle remplit le masque dilaté selon un prompt ; (4) les pixels hors masque sont recollés depuis l'image source, pour éviter le flou global introduit par l'auto-encodeur ; (5) l'image et son masque, qui sert d'étiquette pixel, sont sauvegardés. Les prompts ne nomment que des types \emph{connus} (par exemple, isolant coupé, boîtier ébréché, tête rayée) ou des dommages génériques ; \textbf{les types rares ne sont jamais nommés} et aucune image de test n'est utilisée. Un jeu de 120 images est généré par catégorie \emph{et par graine} (42, 43, 44), si bien que la variance due au générateur entre dans l'écart-type rapporté.
+
+\subsection{Détecteur}
+Les features de patch (1024 dimensions, grille $32\times32$) sont extraites des couches 2 et 3 d'un WideResNet50-2 ImageNet gelé, comme dans PatchCore~\cite{roth2022patchcore}. Deux scores sont calculés pour chaque patch. \textbf{PatchCore} : distance au plus proche voisin dans une banque mémoire réduite par coreset glouton (10\,\%, projection aléatoire en 128 dimensions). \textbf{Tête supervisée} : régression logistique ($L_2=10^{-3}$, classes équilibrées) entraînée à séparer les patchs couverts à au moins 25\,\% par un masque de défaut de 30\,000 patchs normaux et du fond des images défectueuses. Chaque carte est interpolée en $256\times256$, lissée ($\sigma=4$), puis centrée-réduite à l'aide des statistiques de la validation normale ; la carte finale est leur somme et le score image est son maximum. Aucun hyperparamètre n'a été ajusté sur le test.
+
+\subsection{Métriques et règle de décision}
+\textbf{Utilité} : AUROC image, AUROC pixel et AUPRO intégrée jusqu'à un FPR de 0,3~\cite{bergmann2021mvtec}, calculées sur trois sous-ensembles d'évaluation (normaux + défauts \emph{rares}, normaux + défauts connus, tout), et gain relatif par rapport à R2. Le critère principal, fixé à l'avance, est l'AUROC image et l'AUPRO sur les types rares. \textbf{Règle de décision} : un écart n'est retenu comme gain (ou perte) que si (a) sa moyenne sur trois graines est de ce signe, (b) l'intervalle de confiance à 95\,\% d'un bootstrap apparié (1000 rééchantillonnages des images de test, mêmes tirages pour les deux régimes) exclut 0, et (c) son amplitude dépasse l'écart-type inter-graines.
+\textbf{Fidélité, couverture et risque}, calculés sur des découpes centrées sur le défaut (boîte du masque, côté $\geq64$\,px) et non sur l'image entière : KID~\cite{binkowski2018kid} et FID~\cite{heusel2017fid} (features Inception ; avec moins de 120 images le FID est fortement biaisé et n'est qu'indicatif) contre une galerie de défauts réels tenus à l'écart ; densité et couverture~\cite{naeem2020reliable} ($k=5$), y compris sur les seuls types rares ; distance cosinus DINOv2~\cite{oquab2024dinov2} au plus proche des $K$ défauts réels connus. Une image synthétique est déclarée \textbf{quasi-dupliquée} si cette distance est inférieure au 5\textsuperscript{e} centile des distances entre défauts réels tenus à l'écart et défauts connus (calibration réel$\to$réel), ou si le rapport $d_1/d_2<1/3$~\cite{gu2025memorization}. Les copies augmentées de R2 servent de \textbf{témoin positif} : une métrique de duplication pertinente doit les signaler.
+
+\subsection{Ablations, matériel et reproductibilité}
+Six ablations sont exécutées sur 3 graines $\times$ 3 catégories : PatchCore seul (aucun défaut), tête seule (sans fusion), synthétique seul (R3 sans défauts réels), dose (30, 60 ou 120 synthétiques), R3 privé des quasi-dupliqués, et \textbf{témoin d'inpainting}. Ce témoin reprend les mêmes images de base, les mêmes masques et les mêmes graines que R3, mais avec le prompt \og surface intacte\fg{} : il sépare l'effet du contenu du défaut de celui des artefacts d'inpainting. Toutes les expériences ont été exécutées sur un ordinateur portable équipé d'une GPU NVIDIA RTX~5070 Laptop (8~Go), avec PyTorch~2.11 et CUDA~12.8. Le dépôt contient le protocole figé, les splits, les versions exactes des dépendances et une commande unique (\texttt{python run\_all.py}).
+
+% =============================================================================
+\section{Résultats}
+\label{sec:results}
+Toutes les valeurs sont des moyennes $\pm$ écart-type sur les trois graines. Au total, 117 évaluations ont été réalisées : 3 catégories $\times$ 3 graines $\times$ 13 configurations. Sauf mention contraire, les métriques portent sur le sous-ensemble \emph{rare} (images normales + types de défaut jamais vus), qui constitue le critère principal fixé à l'avance.
+
+\subsection{Utilité : R3 n'améliore pas la détection des défauts rares (\RQ{1})}
+
+\begin{table}[!t]
+\centering\scriptsize
+\caption{Détection sur les types de défaut \textbf{rares} (moyenne $\pm$ écart-type, 3 graines).}
+\label{tab:principal}
+\resizebox{\columnwidth}{!}{\input{generated/tab_principal_rares.tex}}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_resultats_rares.png}
+\caption{AUROC image et AUPRO sur les types rares (barres : écart-type sur 3 graines ; axes tronqués pour rendre les écarts lisibles).}
+\label{fig:rares}
+\end{figure*}
+
+Le Tableau~\ref{tab:principal} et la Figure~\ref{fig:rares} montrent qu'\textbf{aucun régime avec défauts synthétiques ne dépasse le réel seul}. Sur \texttt{screw}, R3 fait chuter l'AUROC image rare de 0,969 à 0,883 et l'AUPRO de 0,934 à 0,850. Sur \texttt{cable}, l'AUPRO baisse de 0,947 à 0,923. Sur \texttt{transistor}, les scores sont proches du plafond et R3 reste légèrement en dessous de R1 (AUPRO 0,982 contre 0,987). L'augmentation classique R2 fait jeu égal avec R1, voire mieux sur \texttt{cable} (AUROC 0,997 contre 0,985).
+
+\begin{table}[!t]
+\centering\scriptsize
+\caption{Écarts appariés sur les types rares : moyenne sur 3 graines et IC 95\,\% bootstrap (1000 rééchantillonnages). Verdict selon la règle fixée à l'avance (n.s. = non significatif).}
+\label{tab:comp}
+\resizebox{\columnwidth}{!}{\input{generated/tab_comparaisons.tex}}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_deltas_ic95.png}
+\caption{Écarts appariés et IC 95\,\% bootstrap sur les types rares. Aucun intervalle de R3 $-$ R1 ni de R3 $-$ R2 n'est entièrement positif.}
+\label{fig:deltas}
+\end{figure*}
+
+La règle de décision (Tableau~\ref{tab:comp}, Figure~\ref{fig:deltas}) confirme ce constat. Le \textbf{gain relatif de R3 par rapport à l'augmentation classique} est négatif dans les trois catégories : $-2{,}7$\,\% (AUROC) et $-2{,}8$\,\% (AUPRO) sur \texttt{cable}, $-0{,}1$\,\% et $-0{,}7$\,\% sur \texttt{transistor}, $-8{,}3$\,\% et $-7{,}5$\,\% sur \texttt{screw}. Par rapport à R1, R3 est une perte significative en AUPRO dans les trois catégories et en AUROC sur \texttt{screw} ($-0{,}086$, IC $[-0{,}144;-0{,}041]$). Les écarts sur \texttt{transistor} ($-0{,}004$ d'AUPRO) sont statistiquement détectables mais pratiquement négligeables. Le même classement s'observe sur les types connus et sur l'ensemble du test (Tableau~\ref{tab:connus}) : R3 dégrade aussi les types que ses prompts décrivent.
+
+\begin{table}[!t]
+\centering\scriptsize
+\caption{Détection sur les types \textbf{connus} et sur l'ensemble du test (moyenne $\pm$ écart-type, 3 graines).}
+\label{tab:connus}
+\resizebox{\columnwidth}{!}{\input{generated/tab_connus_tous.tex}}
+\end{table}
+
+\subsection{Ablations : l'effet vient de l'inpainting, pas du contenu du défaut}
+
+\begin{table}[!t]
+\centering\scriptsize
+\caption{Ablations sur les types rares (moyenne sur 3 graines). La dernière ligne avant PatchCore seul est une analyse exploratoire post hoc.}
+\label{tab:abl}
+\resizebox{\columnwidth}{!}{\input{generated/tab_ablations.tex}}
+\end{table}
+
+Le Tableau~\ref{tab:abl} isole l'origine de l'effet.
+(i) \textbf{Témoin d'inpainting.} Remplacer les prompts de défaut par \og surface intacte\fg{}, à masques, bases et graines identiques, donne les \emph{mêmes} scores que R3 : aucune différence n'est significative selon la règle de décision. Les écarts restent inférieurs à 0,005 en AUROC comme en AUPRO. Le contenu sémantique du prompt n'a donc pas d'effet mesurable.
+(ii) \textbf{Dose.} Sur \texttt{screw}, 30 synthétiques suffisent à provoquer l'essentiel de la chute (AUROC rare 0,969 $\to$ 0,896). Sur \texttt{cable}, l'AUPRO décroît avec la dose (0,947 $\to$ 0,932 $\to$ 0,932 $\to$ 0,923 pour 0, 30, 60 et 120 synthétiques ; Figure~\ref{fig:dose}).
+(iii) \textbf{Synthétique seul.} Sans défauts réels, les synthétiques font \emph{moins bien que PatchCore sans aucun défaut} : l'AUPRO rare perd 0,053 (\texttt{cable}), 0,053 (\texttt{transistor}) et 0,109 (\texttt{screw}), toutes ces pertes étant significatives.
+(iv) \textbf{Filtrage des quasi-dupliqués.} Il ne retire aucune image sur \texttt{cable} ni sur \texttt{transistor}, et 2 à 5 images sur \texttt{screw}, sans effet significatif.
+(v) \textbf{Tête seule.} La tête supervisée seule est nettement inférieure à la fusion (AUPRO rare de 0,59 à 0,75 pour R3) : la fusion avec PatchCore est indispensable, et c'est elle qui limite les dégâts du bruit d'étiquette.
+(vi) \textbf{Analyse post hoc.} Ne conserver que les synthétiques \og visibles\fg{} (écart moyen dans le masque $\geq 10$ niveaux de gris) réduit la perte sans l'annuler : sur \texttt{screw}, l'AUROC rare remonte à 0,932, mais reste inférieure à R1 ($-0{,}037$, IC $[-0{,}074;-0{,}005]$).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_dose_reponse.png}
+\caption{Effet dose : performance sur les types rares selon le nombre de synthétiques ajoutés à R1 (0 = R1).}
+\label{fig:dose}
+\end{figure}
+
+\subsection{Fidélité et risque de duplication (\RQ{2})}
+
+\begin{table}[!t]
+\centering\scriptsize
+\caption{Métriques génératives sur des découpes centrées sur le défaut (moyenne sur 3 graines). Galerie de référence : défauts réels tenus à l'écart. Pour les réels connus ($K\leq12$ images), le KID n'est pas interprétable (estimateur sans biais, il peut être négatif). $^\dagger$FID indicatif : moins de 120 images par ensemble, valeur biaisée vers le haut.}
+\label{tab:gen}
+\resizebox{\columnwidth}{!}{\input{generated/tab_generatif.tex}}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_distances_duplication.png}
+\caption{Distance au plus proche défaut réel connu. Bleu : défauts réels tenus à l'écart (calibration du seuil $\tau$) ; vert : synthétiques. Taux de quasi-duplication des synthétiques (R3) et des copies augmentées (R2, témoin positif).}
+\label{fig:dist}
+\end{figure*}
+
+\textbf{Les synthétiques ne sont pas des duplicats.} Avec le seuil calibré sur la variabilité réel$\to$réel, le taux de quasi-duplication des synthétiques est de 0\,\% (\texttt{cable}, \texttt{transistor}) et de 3\,\% (\texttt{screw}). Le critère relatif $d_1/d_2<1/3$ ne signale aucune image (Tableau~\ref{tab:gen}, Figure~\ref{fig:dist}). La métrique est pourtant sensible : le témoin positif, les copies augmentées de R2, est signalé à 40\,\%, 15\,\% et 38\,\%. Leur distance médiane au plus proche défaut connu (0,27 / 0,36 / 0,22 pour \texttt{cable} / \texttt{transistor} / \texttt{screw}) est du même ordre que celle séparant les défauts réels connus entre eux (0,17 / 0,36 / 0,25), et bien supérieure à celle des copies augmentées (0,13 à 0,14).
+
+\textbf{Mais ils ne ressemblent pas non plus à des défauts.} Sur toutes les métriques génératives, les synthétiques sont indiscernables du témoin \og surface intacte\fg{} : KID 31,2 contre 32,1 (\texttt{cable}), 118,9 contre 119,0 (\texttt{transistor}), 11,7 contre 11,8 (\texttt{screw}), avec des couvertures et des FID quasi identiques (par exemple 86,1 contre 86,2 sur \texttt{screw}). Au niveau des pixels, dans le masque, l'image \og défaut\fg{} diffère de l'image source de 12,3 / 3,2 / 6,8 niveaux de gris (médianes \texttt{cable} / \texttt{transistor} / \texttt{screw}), mais de seulement 3,2 / 1,1 / 1,9 niveaux de l'image témoin. 69\,\% des inpaintings sur \texttt{transistor} modifient la zone de moins de 5 niveaux de gris (Figure~\ref{fig:exemples}). Enfin, une couverture élevée ne garantit pas l'utilité : \texttt{screw} a la meilleure couverture des types rares (0,85) et la plus forte dégradation de la détection.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_exemples.png}
+\caption{Exemple représentatif par catégorie. De gauche à droite : image normale d'origine ; image générée avec la consigne \og défaut\fg{} ; image générée avec la consigne \og surface intacte\fg{} ; ce que chaque génération a changé par rapport à l'original (différence absolue, amplifiée $\times4$ ; noir = aucun changement) ; deux vrais défauts de MVTec AD. Les deux consignes produisent la même image, presque identique à l'original : le modèle n'a pas dessiné de défaut.}
+\label{fig:exemples}
+\end{figure*}
+
+\subsection{Analyse des erreurs}
+
+\begin{table}[!t]
+\centering\scriptsize
+\caption{Typologie des erreurs : taux de défauts manqués (et de faux positifs) au seuil du 99\textsuperscript{e} centile des scores de validation normale, moyenne sur 3 catégories et 3 graines.}
+\label{tab:err}
+\resizebox{0.85\columnwidth}{!}{\input{generated/tab_erreurs.tex}}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_erreurs_par_type.png}
+\caption{Défauts manqués par type (* = type rare, jamais vu à l'entraînement).}
+\label{fig:erreurs}
+\end{figure*}
+
+Au seuil fixé sur la seule validation normale (Tableau~\ref{tab:err}, Figure~\ref{fig:erreurs}), R3 manque 14,5\,\% des défauts rares, contre 7,2\,\% pour R1 et 11,1\,\% pour R2. Il manque aussi 7,8\,\% des défauts connus (0,7\,\% pour R1) et produit plus de faux positifs (7,0\,\% contre 4,2\,\%). Quatre familles d'erreurs se dégagent.
+(a) \textbf{Défauts fins et locaux sur \texttt{screw}} : \texttt{thread\_side} (rare) passe de 29\,\% à 48\,\% de manqués, \texttt{scratch\_head} (connu) de 1,6\,\% à 30\,\%. Sur les trois graines, R3 perd 69 détections et n'en récupère que 6.
+(b) \textbf{Défauts minuscules} (surface $<0{,}5$\,\%) : environ 20 à 26\,\% de manqués quel que soit le régime. C'est la limite de la résolution $32\times32$ des features, et non un effet des synthétiques.
+(c) \textbf{Défauts logiques ou globaux} (\texttt{cable\_swap}, \texttt{misplaced}, \texttt{missing\_wire}) : peu affectés en moyenne, mais \texttt{cable\_swap} passe de 0 à 11\,\% de manqués avec R3.
+(d) \textbf{Faux positifs} : sur \texttt{screw}, R3 déclenche des alarmes sur 13,8\,\% des vis normales (4,1\,\% pour R1). La tête a appris à reconnaître la texture d'inpainting, qui ressemble à du métal normal, comme un défaut.
+
+% =============================================================================
+\section{Discussion}
+\label{sec:discussion}
+\subsection{Réponse à la question de recherche}
+\textbf{\RQ{1} : non.} Dans notre protocole, ajouter 120 défauts générés par Stable Diffusion v1.5 Inpainting sans fine-tuning \emph{n'améliore pas} la détection des défauts rares. Au contraire, la dégradation est significative sur deux catégories sur trois (\texttt{screw}, \texttt{cable}) et négligeable sur la troisième (\texttt{transistor}). Le gain relatif par rapport à l'augmentation classique est négatif partout ($-0{,}1$\,\% à $-8{,}3$\,\% en AUROC image).
+\textbf{\RQ{2} : ni duplication, ni défauts.} Les synthétiques ne sont pas des quasi-duplicats des cas existants (0 à 3\,\% avec un seuil calibré, contre 15 à 40\,\% pour le témoin positif). Ils ne sont pas non plus des défauts : ils sont indiscernables d'inpaintings \og surface intacte\fg{}, en pixels, en features et en effet sur la détection. La réponse à l'alternative posée par le sujet est donc une troisième issue : les images générées sont \emph{nouvelles mais non défectueuses}, et les étiqueter comme défauts injecte du bruit d'étiquette.
+
+\subsection{Interprétation}
+Le mécanisme est cohérent avec toutes les observations. Sans adaptation au domaine, un modèle de diffusion généraliste reconstruit la zone masquée de façon plausible \emph{pour l'objet}, ce qui correspond à son objectif d'entraînement, plutôt que d'y introduire une anomalie. La tête supervisée apprend alors à associer une texture \og normale ré-imaginée\fg{} à la classe défaut. Cela produit à la fois plus de faux positifs et une frontière de décision déplacée loin des vrais défauts. Ce mécanisme explique trois faits : le témoin a le même effet que R3, l'effet apparaît dès 30 images, et filtrer les synthétiques \og visibles\fg{} réduit la perte sans l'annuler. C'est cohérent avec les méthodes récentes, qui \emph{fine-tunent} le générateur sur quelques défauts réels (AnomalyDiffusion~\cite{hu2024anomalydiffusion}, AnoGen~\cite{gui2024anogen}, DefectFill~\cite{song2025defectfill}, SeaS~\cite{dai2025seas}) ou l'orientent explicitement vers des anomalies non vues (AnomalyAny~\cite{sun2025anomalyany}). Nos résultats montrent qu'une chaîne \og prête à l'emploi\fg{} ne suffit pas. Ils suggèrent aussi que les gains rapportés dans la littérature tiennent surtout à cette adaptation, et non au simple recours à la diffusion.
+
+\textbf{Implication méthodologique.} Les métriques usuelles de fidélité et de diversité (KID, FID, couverture, distance au plus proche voisin) n'ont \emph{pas} détecté le problème : elles donnent des scores corrects, voire excellents sur \texttt{screw}, à des images qui ne contiennent pas de défaut. Seul le \textbf{témoin d'inpainting} l'a révélé. Nous recommandons d'inclure systématiquement ce témoin dans toute étude d'augmentation générative. Par ailleurs, le témoin positif (copies augmentées) a validé la sensibilité de la métrique de duplication, ce que la version antérieure de ce travail ne permettait pas.
+
+\subsection{Comparaison à l'état de l'art}
+Nos valeurs absolues (AUROC image 0,95--1,00 pour PatchCore seul) sont du même ordre que celles rapportées pour PatchCore sur ces catégories~\cite{roth2022patchcore}. Elles ne sont pas directement comparables : nous évaluons à $256\times256$, sur un test amputé des exemples étiquetés, avec notre propre implémentation. Nous ne reproduisons pas les gains annoncés par les méthodes de génération fine-tunées : ces méthodes s'appuient sur une adaptation au domaine que nous avons délibérément exclue, ainsi que sur des détecteurs et des protocoles différents.
+
+\subsection{Limites et menaces à la validité}
+\begin{enumerate}
+\item \textbf{Un seul générateur, sans fine-tuning.} La conclusion porte sur SD v1.5 Inpainting prêt à l'emploi, avec nos masques et nos prompts ; elle ne s'étend pas aux générateurs adaptés au domaine.
+\item \textbf{Un seul détecteur supervisé} (tête linéaire). Une tête plus expressive ou une autre fusion pourrait réagir autrement au bruit d'étiquette. Aucun hyperparamètre n'a été réglé, par construction.
+\item \textbf{Étiquettes synthétiques} : le masque dilaté est étiqueté défaut, même lorsque l'inpainting n'a rien changé. C'est précisément le mécanisme du bruit d'étiquette que nous mettons en évidence, mais un étiquetage par différence de pixels aurait pu l'atténuer.
+\item \textbf{Validité externe} : trois catégories de MVTec AD, $K=3$, et une définition des types rares par effectif (règle déterministe, mais arbitraire). VisA n'a pas été testé.
+\item \textbf{Mesures génératives} : FID indicatif seulement (moins de 120 images) ; KID non interprétable pour les $K$ réels ; pas d'évaluation humaine de la plausibilité.
+\item \textbf{Analyse post hoc} : la configuration \og synthétiques visibles\fg{} a été ajoutée après inspection visuelle, avant l'exécution complète ; elle est exploratoire.
+\item \textbf{Évaluation} : le sous-ensemble rare de \texttt{transistor} ne compte que 20 images défectueuses, d'où des IC larges en relatif ; les IC bootstrap ne capturent pas la variabilité du choix des $K$ exemples (graine 0 fixe).
+\end{enumerate}
+
+% =============================================================================
+\section{Conclusion et perspectives}
+\label{sec:conclusion}
+Nous avons testé, à budget égal et selon un protocole figé, si des défauts générés par diffusion améliorent la détection de défauts rares ou ne font que dupliquer les cas existants. Avec Stable Diffusion v1.5 Inpainting sans fine-tuning, la réponse est négative et clairement établie. Les synthétiques n'améliorent pas la détection des types de défaut non vus, et la dégradent significativement sur \texttt{screw} ($-0{,}086$ d'AUROC image) et sur \texttt{cable} ($-0{,}024$ d'AUPRO). Ils ne dupliquent pas non plus les défauts existants (0 à 3\,\% de quasi-duplicats), mais ils sont indiscernables d'un inpainting \og surface intacte\fg{}. Le témoin d'inpainting, que les métriques de fidélité usuelles ne remplacent pas, s'est révélé l'outil décisif de cette analyse.
+
+\textbf{Perspectives réalistes} : (i) remplacer le générateur par une variante adaptée au domaine à partir des $K$ défauts réels (fine-tuning LoRA, à la manière de DefectFill ou AnoGen) et vérifier, avec le même témoin, que l'effet du prompt devient mesurable ; (ii) étiqueter les synthétiques par différence avec la source plutôt que par le masque ; (iii) étendre le protocole à VisA et aux autres catégories de MVTec AD, et faire varier la graine de sélection des $K$ exemples.
+
+\section*{Remerciements}
+Les auteurs remercient Pr. Soufiane HAMIDA (ENSET Mohammedia) pour l'encadrement du module.
+
+\section*{Déclaration d'utilisation d'outils d'IA}
+Conformément aux règles d'intégrité du module, nous déclarons avoir utilisé un assistant d'IA générative (Claude, Anthropic, via l'outil Claude Code). Il nous a aidés à écrire et à déboguer le code, à orchestrer les expériences, à produire les figures et les tableaux, à vérifier des références bibliographiques et à rédiger et reformuler l'article et la présentation. Tous les résultats chiffrés proviennent d'exécutions réelles du code fourni : ils sont régénérables par \texttt{python run\_all.py}, et les tableaux sont produits automatiquement à partir des fichiers de résultats. Les auteurs ont relu, vérifié et validé l'ensemble du contenu, dont ils assument l'entière responsabilité.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
